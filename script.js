@@ -325,7 +325,6 @@ const questions = [
 }
 ];
 
-
 const somAcerto = new Audio('acerto.mp3.mp3');
 const somErro = new Audio('erro.mp3.mp3');
 
@@ -345,6 +344,9 @@ const body = document.body;
 let currentQuestionIndex = 0;
 let score = 0;
 let playerName = "";
+let faseAtual = 1;
+let acertosFase = 0;
+let perguntasFase = [];
 
 startButton.addEventListener('click', () => {
     const name = nameInput.value.trim();
@@ -364,10 +366,21 @@ restartButton.addEventListener('click', () => {
 });
 
 function startGame() {
-    currentQuestionIndex = 0;
+    faseAtual = 1;
     score = 0;
+    acertosFase = 0;
+
+    // Embaralha e divide perguntas em fases
+    const perguntasEmbaralhadas = [...questions].sort(() => Math.random() - 0.5);
+    perguntasFase = [
+        perguntasEmbaralhadas.slice(0, 10),   // Fase 1
+        perguntasEmbaralhadas.slice(10, 20),  // Fase 2
+        perguntasEmbaralhadas.slice(20)       // Fase 3
+    ];
+
+    currentQuestionIndex = 0;
     nextButton.classList.add('hide');
-    showQuestion(questions[currentQuestionIndex]);
+    showQuestion(perguntasFase[faseAtual - 1][currentQuestionIndex]);
 }
 
 function showQuestion(question) {
@@ -388,19 +401,14 @@ function selectAnswer(answer, question, selectedButton) {
     buttons.forEach(button => {
         const answerText = button.innerText;
         const isCorrect = question.answers.find(a => a.text === answerText)?.correct;
-
-        if (isCorrect) {
-            button.classList.add('correct');
-        } else {
-            button.classList.add('wrong');
-        }
-
+        button.classList.add(isCorrect ? 'correct' : 'wrong');
         button.disabled = true;
     });
 
     if (answer.correct) {
         somAcerto.play();
         score++;
+        acertosFase++;
         body.style.backgroundColor = 'green';
         setTimeout(() => {
             body.style.backgroundColor = '';
@@ -421,17 +429,43 @@ function selectAnswer(answer, question, selectedButton) {
 function nextQuestion() {
     currentQuestionIndex++;
     nextButton.classList.add('hide');
-    if (currentQuestionIndex < questions.length) {
-        showQuestion(questions[currentQuestionIndex]);
+
+    const fasePerguntas = perguntasFase[faseAtual - 1];
+
+    if (currentQuestionIndex < fasePerguntas.length) {
+        showQuestion(fasePerguntas[currentQuestionIndex]);
     } else {
-        showResults();
+        verificarFase();
     }
+}
+
+function verificarFase() {
+    if (acertosFase >= 7) {
+        faseAtual++;
+        if (faseAtual <= 3) {
+            alert(`Parabéns! Você desbloqueou a fase ${faseAtual}.`);
+            currentQuestionIndex = 0;
+            acertosFase = 0;
+            showQuestion(perguntasFase[faseAtual - 1][currentQuestionIndex]);
+        } else {
+            showResults();
+        }
+    } else {
+        alert("Você não atingiu a pontuação necessária. Tente novamente!");
+        restartGame();
+    }
+}
+
+function restartGame() {
+    quizContainer.classList.add('hide');
+    resultContainer.classList.add('hide');
+    startContainer.classList.remove('hide');
 }
 
 function showResults() {
     quizContainer.classList.add('hide');
     resultContainer.classList.remove('hide');
-    restartButton.classList.remove('hide'); // Mostra o botão só aqui
+    restartButton.classList.remove('hide');
 
     const total = questions.length;
     const erros = total - score;
@@ -439,16 +473,5 @@ function showResults() {
     resultText.innerText = `${playerName}, você acertou ${score} de ${total} perguntas.\nErros: ${erros}`;
 }
 
-
 nextButton.addEventListener('click', nextQuestion);
 
-function startGame() {
-    currentQuestionIndex = 0;
-    score = 0;
-
-    // Embaralha as perguntas
-    questions.sort(() => Math.random() - 0.5);
-
-    nextButton.classList.add('hide');
-    showQuestion(questions[currentQuestionIndex]);
-}
